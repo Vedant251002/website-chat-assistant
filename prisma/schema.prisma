@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// One website that shows the chat. The key goes in the embed code.
+model Site {
+  id            Int            @id @default(autoincrement())
+  key           String         @unique
+  name          String
+  greeting      String
+  color         String         @default("#0284c7")
+  leadPrompt    String         @default("Leave your name and number and the team will call you back.")
+  sources       Source[]
+  conversations Conversation[]
+  leads         Lead[]
+}
+
+// A page or a piece of text the assistant answers from.
+model Source {
+  id        Int      @id @default(autoincrement())
+  siteId    Int
+  site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  title     String
+  url       String?
+  text      String
+  createdAt DateTime @default(now())
+  chunks    Chunk[]
+}
+
+model Chunk {
+  id       Int    @id @default(autoincrement())
+  sourceId Int
+  source   Source @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  heading  String
+  text     String
+}
+
+model Conversation {
+  id        Int       @id @default(autoincrement())
+  siteId    Int
+  site      Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  visitorId String
+  pageUrl   String?
+  startedAt DateTime  @default(now())
+  messages  Message[]
+  lead      Lead?
+
+  @@index([siteId, startedAt])
+}
+
+model Message {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // visitor | assistant
+  text           String
+  sources        String       @default("[]") // JSON: [{title, url}]
+  answered       Boolean      @default(true) // false when the assistant didn't know
+  askForContact  Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+}
+
+model Lead {
+  id             Int           @id @default(autoincrement())
+  siteId         Int
+  site           Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  conversationId Int?          @unique
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  name           String
+  phone          String
+  email          String?
+  note           String        @default("")
+  status         String        @default("New") // New | Contacted | Booked | Not interested
+  createdAt      DateTime      @default(now())
+}
